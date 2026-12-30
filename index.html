@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Mellow</title>
+
+  <meta name="theme-color" content="#b0c8d8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Mellow">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      background-color: #b0c8d8;
+      color: #1a2b35;
+      padding: 16px;
+      padding-top: max(16px, env(safe-area-inset-top));
+      padding-bottom: calc(110px + env(safe-area-inset-top));
+    }
+
+    /* 月切り替え・繰越バナー */
+    .month-selector-bar {
+      display: flex; justify-content: space-between; align-items: center; background: #f0f8ff; padding: 10px; border-radius: 8px; margin-bottom: 12px; border: 1px solid #cbd9e3;
+    }
+    .carryover-card {
+      background: #ffffff; padding: 10px 14px; border-radius: 8px; margin-bottom: 15px; font-size: 13px; font-weight: bold; color: #333; border: 1px solid #cbd9e3; display: flex; justify-content: space-between; align-items: center;
+    }
+
+    /* ヘッダー */
+    .header {
+      display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #cbd9e3; padding-bottom: 8px; margin-bottom: 15px;
+    }
+    .title { font-size: 22px; font-weight: bold; color: #2c4a5e; letter-spacing: 1px; }
+    .date { font-size: 13px; color: #4a6375; }
+
+    /* 予算サマリー */
+    .summary-grid {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; text-align: center; margin-bottom: 15px;
+      background: #ffffff; padding: 12px 8px; border-radius: 8px; border: 1px solid #cbd9e3; box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .summary-label { font-size: 11px; color: #4a6375; margin-bottom: 4px; }
+    .summary-value { font-size: 15px; font-weight: 700; color: #2c4a5e; }
+
+    /* タブ切り替え表示制御 */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* UIパーツ共通 */
+    .card {
+      background: #ffffff; border: 1px solid #cbd9e3; border-radius: 8px; padding: 14px; margin-bottom: 15px; box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .section-title { font-size: 14px; font-weight: bold; color: #2c4a5e; margin-bottom: 10px; border-bottom: 1px solid #e2ebf1; padding-bottom: 6px; }
+    
+    input[type="text"], input[type="number"], input[type="datetime-local"], select, textarea {
+      border: 1px solid #b8cbd7; border-radius: 6px; padding: 8px; font-size: 13px; background: #f8fafc; color: #1a2b35; width: 100%;
+    }
+    textarea { min-height: 110px; max-height: 40vh; font-size: 14px; resize: none; overflow-y: auto; margin-bottom: 10px; }
+    
+    .btn-submit {
+      background: #2c4a5e; color: #ffffff; border: none; border-radius: 6px; padding: 10px 16px; font-size: 13px; font-weight: bold; cursor: pointer; white-space: nowrap;
+    }
+    .btn-light {
+      background: #f8fafc; border: 1px solid #b8cbd7; border-radius: 6px; padding: 8px 10px; font-size: 12px; color: #354e60; cursor: pointer; white-space: nowrap;
+    }
+    .btn-danger {
+      background: #d9534f; color: white; border: none; border-radius: 4px; padding: 4px 8px; font-size: 11px; cursor: pointer;
+    }
+
+    /* フォーム要素レイアウト */
+    .form-grid-row { display: flex; gap: 6px; margin-bottom: 10px; align-items: center; width: 100%; }
+    .input-photo-btn { flex: 0 0 auto; }
+    .amount-calc-wrap { display: flex; flex: 1 1 45%; gap: 4px; align-items: center; min-width: 0; }
+    .input-amount { flex: 1; min-width: 0; }
+    .btn-calc { flex: 0 0 auto; padding: 8px 8px; font-size: 12px; }
+    .select-category { flex: 1 1 35%; min-width: 0; }
+    .submit-container { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .input-date { flex: 1; font-size: 12px; color: #4a6375; border: 1px solid #b8cbd7; background: #f8fafc; border-radius: 6px; padding: 7px; }
+
+    /* 編集中バナー */
+    #edit-banner {
+      display: none; background: #e2ebf1; border: 1px dashed #2c4a5e; border-radius: 6px;
+      padding: 6px 10px; font-size: 12px; color: #2c4a5e; margin-bottom: 8px; justify-content: space-between; align-items: center;
+    }
+
+    /* 電卓モーダル */
+    .calc-modal-overlay {
+      display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(26, 43, 53, 0.5); z-index: 2000; justify-content: center; align-items: center;
+    }
+    .calc-modal-overlay.active { display: flex; }
+    .calc-box {
+      background: #ffffff; border-radius: 12px; padding: 16px; width: 280px;
+      border: 1px solid #cbd9e3; box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+    }
+    .calc-display {
+      background: #f8fafc; border: 1px solid #b8cbd7; border-radius: 6px;
+      padding: 10px 12px; text-align: right; font-size: 22px; font-weight: bold;
+      color: #2c4a5e; margin-bottom: 12px; overflow-x: auto; white-space: nowrap;
+    }
+    .calc-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px;
+    }
+    .calc-btn {
+      background: #f0f4f8; border: 1px solid #cbd9e3; border-radius: 6px;
+      height: 44px; font-size: 18px; font-weight: 600; color: #2c4a5e; cursor: pointer;
+      display: flex; justify-content: center; align-items: center;
+    }
+    .calc-btn:active { background: #dce6ed; }
+    .calc-btn.op { background: #e2ebf1; color: #1a2b35; font-weight: bold; }
+    .calc-btn.clear { background: #fde8e8; color: #d9534f; font-weight: bold; }
+    .calc-actions { display: flex; gap: 8px; }
+    .calc-actions button { flex: 1; padding: 10px; font-size: 14px; }
+
+    /* タイムライン・投稿 */
+    .posts-list { display: flex; flex-direction: column; gap: 12px; }
+    .thread { display: flex; flex-direction: column; gap: 6px; }
+    .reply-card { margin-left: 20px; border-left: 3px solid #5a94ba; }
+    .post-card { background: #ffffff; border: 1px solid #cbd9e3; border-radius: 8px; padding: 14px; }
+    .post-header { display: flex; justify-content: space-between; font-size: 12px; color: #4a6375; margin-bottom: 6px; align-items: center; }
+    .post-actions { display: flex; gap: 4px; }
+    .post-text { font-size: 14px; line-height: 1.5; white-space: pre-wrap; margin-bottom: 8px; }
+    .post-location { font-size: 12px; color: #2c4a5e; margin-bottom: 6px; font-weight: 500; }
+    .post-img { width: 100%; max-height: 300px; object-fit: contain; background: #f8fafc; border-radius: 6px; margin-bottom: 8px; display: block; }
+    .post-footer { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+    .post-amount { font-weight: bold; color: #2c4a5e; font-size: 14px; }
+    .post-tag { background: #e6eef4; padding: 2px 8px; border-radius: 4px; color: #2c4a5e; font-size: 11px; font-weight: 500; }
+
+    /* カレンダー（1日まとめ） */
+    .calendar-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; border-bottom: 1px solid #e2ebf1; padding-bottom: 6px; }
+    .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
+    .calendar-day-head { font-size: 11px; font-weight: bold; color: #4a6375; padding: 4px 0; }
+    .calendar-cell {
+      background: #f8fafc; border: 1px solid #cbd9e3; border-radius: 4px; min-height: 50px; padding: 2px; position: relative; cursor: pointer; display: flex; flex-direction: column; align-items: center;
+    }
+    .calendar-cell.today { border: 2px solid #2c4a5e; font-weight: bold; }
+    .calendar-num { font-size: 10px; color: #354e60; align-self: flex-start; }
+    .calendar-thumb { width: 100%; height: 30px; object-fit: cover; border-radius: 2px; margin-top: 2px; }
+    .calendar-dot { width: 5px; height: 5px; background: #2c4a5e; border-radius: 50%; margin-top: 6px; }
+
+    /* カテゴリー管理・設定 */
+    .cat-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #e2ebf1; }
+
+    /* 年間グラフ用のプログレスバー */
+    .progress-container { width: 100%; height: 14px; background: #e2ebf1; border-radius: 7px; overflow: hidden; margin-top: 6px; }
+    .progress-bar { height: 100%; background: #5a94ba; width: 0%; transition: width 0.4s ease; }
+    .progress-bar.over { background: #d9534f; }
+
+    /* トースト通知 */
+    #toast-notification {
+      position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(20px); background: rgba(44, 74, 94, 0.95); color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 13px; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.15); opacity: 0; transition: all 0.3s ease; pointer-events: none; z-index: 1000;
+    }
+    #toast-notification.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* 下部ナビゲーション */
+    .nav-bar {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #b0c8d8; border-top: 1px solid #cbd9e3; display: flex; justify-content: space-around; align-items: center; padding-top: 12px; padding-bottom: max(35px, calc(25px + env(safe-area-inset-bottom))); z-index: 100;
+    }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; font-size: 11px; color: #4a6375; cursor: pointer; flex: 1;
+    }
+    .nav-item.active { color: #2c4a5e; font-weight: bold; }
+    .nav-dot { width: 4px; height: 4px; background: #2c4a5e; border-radius: 50%; margin-bottom: 2px; opacity: 0; }
+    .nav-item.active .nav-dot { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- 通知用トースト -->
+  <div id="toast-notification">投稿しました！</div>
+
+  <!-- 電卓モーダル -->
+  <div id="calc-modal" class="calc-modal-overlay">
+    <div class="calc-box">
+      <div id="calc-display" class="calc-display">0</div>
+      <div class="calc-grid">
+        <button class="calc-btn clear" onclick="calcInput('C')">C</button>
+        <button class="calc-btn op" onclick="calcInput('/')">/</button>
+        <button class="calc-btn op" onclick="calcInput('*')">*</button>
+        <button class="calc-btn clear" onclick="calcInput('BS')">←</button>
+
+        <button class="calc-btn" onclick="calcInput('7')">7</button>
+        <button class="calc-btn" onclick="calcInput('8')">8</button>
+        <button class="calc-btn" onclick="calcInput('9')">9</button>
+        <button class="calc-btn op" onclick="calcInput('-')">-</button>
+
+        <button class="calc-btn" onclick="calcInput('4')">4</button>
+        <button class="calc-btn" onclick="calcInput('5')">5</button>
+        <button class="calc-btn" onclick="calcInput('6')">6</button>
+        <button class="calc-btn op" onclick="calcInput('+')">+</button>
+
+        <button class="calc-btn" onclick="calcInput('1')">1</button>
+        <button class="calc-btn" onclick="calcInput('2')">2</button>
+        <button class="calc-btn" onclick="calcInput('3')">3</button>
+        <button class="calc-btn op" onclick="calcInput('=')">=</button>
+
+        <button class="calc-btn" onclick="calcInput('0')" style="grid-column: span 2;">0</button>
+        <button class="calc-btn" onclick="calcInput('00')">00</button>
+        <button class="calc-btn" onclick="calcInput('.')">.</button>
+      </div>
+      <div class="calc-actions">
+        <button class="btn-light" onclick="closeCalc()">キャンセル</button>
+        <button class="btn-submit" onclick="applyCalcResult()">入力</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 月切り替え・繰越金バー -->
+  <div class="month-selector-bar">
+    <button class="btn-light" onclick="changeMonth(-1)">＜ 先月</button>
+    <h2 id="current-month-display" style="font-size: 16px; margin: 0; color: #2c4a5e;">2026年 9月</h2>
+    <button class="btn-light" onclick="changeMonth(1)">次月 ＞</button>
+  </div>
+  <div class="carryover-card">
+    <span>前月までの繰越（残高）:</span>
+    <span id="carryover-amount">¥0</span>
+  </div>
+
+  <div class="header">
+    <div class="title">旅日誌帳</div>
+    <div class="date" id="current-header-date"></div>
+  </div>
+
+  <div class="summary-grid">
+    <div>
+      <div class="summary-label">基本予算</div>
+      <div class="summary-value" id="base-budget">¥0</div>
+    </div>
+    <div>
+      <div class="summary-label">今月の支出</div>
+      <div class="summary-value" id="total-spent">¥0</div>
+    </div>
+    <div>
+      <div class="summary-label">今月の残り</div>
+      <div class="summary-value" id="remaining-budget">¥0</div>
+    </div>
+  </div>
+
+  <!-- タブ1: タイムライン -->
+  <div id="tab-timeline" class="tab-content active">
+    <div class="card">
+      <div id="edit-banner">
+        <span id="edit-banner-text">編集中...</span>
+        <button type="button" class="btn-danger" style="padding:2px 6px; font-size:10px;" onclick="cancelEdit()">編集をやめる</button>
+      </div>
+
+      <textarea id="post-input" placeholder="今日の記録を書く..."></textarea>
+      
+      <div style="margin-bottom: 10px;">
+        <input type="text" id="expense-location" placeholder="場所・お店（例: 京都駅、〇〇食堂）">
+      </div>
+
+      <div id="img-preview-container" style="display:none; margin-bottom:10px;">
+        <img id="img-preview" src="" style="max-height: 100px; border-radius: 4px;">
+        <button type="button" class="btn-light" onclick="clearImage()" style="font-size:10px; padding:2px 6px;">削除</button>
+      </div>
+
+      <div class="form-grid-row">
+        <label class="btn-light input-photo-btn">
+          写真
+          <input type="file" id="photo-input" accept="image/*" style="display:none;" onchange="handlePhotoSelect(event)">
+        </label>
+        <div class="amount-calc-wrap">
+          <input type="number" id="amount-input" class="input-amount" placeholder="金額(円)">
+          <button type="button" class="btn-light btn-calc" onclick="openCalc()">電卓</button>
+        </div>
+        <select id="category-select" class="select-category"></select>
+      </div>
+      <div class="submit-container">
+        <input type="datetime-local" id="date-input" class="input-date">
+        <button class="btn-submit" id="submit-btn" type="button">投稿する</button>
+      </div>
+    </div>
+
+    <div id="posts-container" class="posts-list"></div>
+  </div>
+
+  <!-- タブ2: 予算内訳・年間グラフ -->
+  <div id="tab-budget" class="tab-content">
+    
+    <!-- 年間予算グラフ -->
+    <div class="card" style="background: #f4f7f9; border-color: #b0c8d8;">
+      <div class="section-title" id="annual-title">年間予算と支出</div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #4a6375; margin-bottom: 4px;">
+        <span id="annual-spent-text">支出: ¥0</span>
+        <span id="annual-budget-text">予算: ¥0</span>
+      </div>
+      <div class="progress-container">
+        <div class="progress-bar" id="annual-progress-bar"></div>
+      </div>
+      <div style="text-align: right; font-size: 11px; color: #4a6375; margin-top: 4px;" id="annual-percent-text">0%</div>
+    </div>
+
+    <!-- 月間のカテゴリー別内訳 -->
+    <div class="card">
+      <div class="section-title">カテゴリー別支出内訳 (当月)</div>
+      <div id="category-breakdown"></div>
+    </div>
+  </div>
+
+  <!-- タブ3: 1日まとめ・カレンダー -->
+  <div id="tab-summary" class="tab-content">
+    <div class="card">
+      <div class="calendar-header-row">
+        <div class="section-title" style="margin:0; border:none; padding:0;">カレンダー</div>
+        <select id="calendar-month-select" style="width: auto; font-size: 12px; padding: 4px 8px;" onchange="changeCalendarMonth(this.value)"></select>
+      </div>
+      <div class="calendar-grid">
+        <div class="calendar-day-head">日</div><div class="calendar-day-head">月</div>
+        <div class="calendar-day-head">火</div><div class="calendar-day-head">水</div>
+        <div class="calendar-day-head">木</div><div class="calendar-day-head">金</div>
+        <div class="calendar-day-head">土</div>
+      </div>
+      <div class="calendar-grid" id="calendar-cells" style="margin-top:4px;"></div>
+    </div>
+    <div class="card">
+      <div class="section-title" id="selected-day-title">選択した日の記録</div>
+      <div id="day-summary-list" class="posts-list" style="font-size: 13px; color: #4a6375;">日付をタップすると記録が表示されます</div>
+    </div>
+  </div>
+
+  <!-- タブ4: 設定 -->
+  <div id="tab-settings" class="tab-content">
+    <div class="card">
+      <div class="section-title">基本予算設定</div>
+      <div class="form-grid-row">
+        <input type="number" id="setting-base-budget" placeholder="例: 30000">
+        <button class="btn-submit" onclick="saveBaseBudget()">保存</button>
+      </div>
+      <div style="font-size: 11px; color: #4a6375;">※毎月共通の予算です。12ヶ月分が年間予算として計算されます。</div>
+    </div>
+    <div class="card">
+      <div class="section-title">カテゴリー管理</div>
+      <div class="form-grid-row">
+        <input type="text" id="new-cat-input" placeholder="新カテゴリー名">
+        <button class="btn-light" onclick="addCategory()">追加</button>
+      </div>
+      <div id="category-list"></div>
+    </div>
+    <div class="card">
+      <div class="section-title">データ管理</div>
+      <button class="btn-light" style="width:100%; font-weight:bold; margin-bottom:10px;" onclick="exportData()">データをバックアップ保存 (JSON)</button>
+      <label class="btn-light" style="display:block; text-align:center; font-weight:bold; cursor:pointer;">
+        バックアップから復元 (JSON)
+        <input type="file" id="import-file-input" accept=".json" style="display:none;" onchange="importData(event)">
+      </label>
+    </div>
+  </div>
+
+  <!-- ナビゲーションバー -->
+  <div class="nav-bar">
+    <div class="nav-item active" onclick="switchTab('timeline', this)">
+      <div class="nav-dot"></div>タイムライン
+    </div>
+    <div class="nav-item" onclick="switchTab('budget', this)">
+      <div class="nav-dot"></div>予算内訳
+    </div>
+    <div class="nav-item" onclick="switchTab('summary', this)">
+      <div class="nav-dot"></div>1日まとめ
+    </div>
+    <div class="nav-item" onclick="switchTab('settings', this)">
+      <div class="nav-dot"></div>設定
+    </div>
+  </div>
+
+  <!-- スクリプト制御部 -->
+  <script>
+    // ===== IndexedDB関連 =====
+    const DB_NAME = 'TravelDiaryLocalDB';
+    const DB_VERSION = 1;
+    const STORE_NAME = 'entries';
+
+    function openDatabase() {
+        return new Promise((resolve, reject) => {
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            request.onupgradeneeded = (event) => {
+                const db = event.target.result;
+                if (!db.objectStoreNames.contains(STORE_NAME)) {
+                    db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                }
+            };
+            request.onsuccess = (event) => resolve(event.target.result);
+            request.onerror = (event) => reject(event.target.error);
+        });
+    }
+
+    async function saveToDB(data) {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.put(data);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = (event) => reject(event.target.error);
+        });
+    }
+
+    async function getAllFromDB() {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readonly');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.getAll();
+            request.onsuccess = (event) => resolve(event.target.result);
+            request.onerror = (event) => reject(event.target.error);
+        });
+    }
+
+    async function deleteFromDB(id) {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.delete(id);
+            request.onsuccess = () => resolve();
+            request.onerror = (event) => reject(event.target.error);
+        });
+    }
+
+    async function clearDB() {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+            const transaction = db.transaction(STORE_NAME, 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const request = store.clear();
+            request.onsuccess = () => resolve();
+            request.onerror = (event) => reject(event.target.error);
+        });
+    }
+
+    let baseBudget = Number(localStorage.getItem('tabi_base_budget')) || 30000;
+    let categories = JSON.parse(localStorage.getItem('tabi_categories')) || ['食費', '交通費', '観光', '日用品', 'その他'];
+    let posts = [];
+    let currentPhotoBase64 = '';
+    let editingPostId = null;
+    let replyingToId = null;
+
+    const now = new Date();
+    let displayYear = now.getFullYear();
+    let displayMonth = now.getMonth() + 1;
+    let currentCalendarYear = now.getFullYear();
+    let currentCalendarMonth = now.getMonth();
+
+    /* 電卓変数 */
+    let calcExpr = '';
+
+    const postInput = document.getElementById('post-input');
+    function autoGrow() {
+      postInput.style.height = 'auto';
+      postInput.style.height = Math.min(postInput.scrollHeight + 2, window.innerHeight * 0.4) + 'px';
+    }
+    postInput.addEventListener('input', autoGrow);
+
+    const toDatetimeLocal = (date) => {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      const h = String(date.getHours()).padStart(2, '0');
+      const min = String(date.getMinutes()).padStart(2, '0');
+      return `${y}-${m}-${d}T${h}:${min}`;
+    };
+
+    const formatDateDisplay = (date) => `${date.getFullYear()}/${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}`;
+    document.getElementById('current-header-date').textContent = formatDateDisplay(now);
+    document.getElementById('date-input').value = toDatetimeLocal(now);
+    document.getElementById('setting-base-budget').value = baseBudget;
+    autoGrow();
+
+    /* 電卓機能関数 */
+    function openCalc() {
+      const currentVal = document.getElementById('amount-input').value;
+      calcExpr = currentVal ? String(currentVal) : '';
+      updateCalcDisplay();
+      document.getElementById('calc-modal').classList.add('active');
+    }
+
+    function closeCalc() {
+      document.getElementById('calc-modal').classList.remove('active');
+    }
+
+    function updateCalcDisplay() {
+      document.getElementById('calc-display').textContent = calcExpr || '0';
+    }
+
+    function calcInput(val) {
+      if (val === 'C') {
+        calcExpr = '';
+      } else if (val === 'BS') {
+        calcExpr = calcExpr.slice(0, -1);
+      } else if (val === '=') {
+        calculateResult();
+      } else {
+        const lastChar = calcExpr.slice(-1);
+        const ops = ['+', '-', '*', '/'];
+        if (ops.includes(val) && ops.includes(lastChar)) {
+          calcExpr = calcExpr.slice(0, -1) + val;
+        } else {
+          calcExpr += val;
+        }
+      }
+      updateCalcDisplay();
+    }
+
+    function calculateResult() {
+      if (!calcExpr) return;
+      try {
+        let sanitized = calcExpr.replace(/[^0-9+\-*/.]/g, '');
+        if (!sanitized) return;
+        let res = Function('"use strict"; return (' + sanitized + ')')();
+        if (isNaN(res) || !isFinite(res)) res = 0;
+        calcExpr = String(Math.round(res));
+      } catch (e) {
+        calcExpr = 'Error';
+        setTimeout(() => { calcExpr = ''; updateCalcDisplay(); }, 1000);
+      }
+    }
+
+    function applyCalcResult() {
+      calculateResult();
+      updateCalcDisplay();
+      if (calcExpr !== 'Error' && calcExpr !== '') {
+        document.getElementById('amount-input').value = Math.max(0, parseInt(calcExpr, 10) || 0);
+      }
+      closeCalc();
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast-notification');
+      toast.textContent = message;
+      toast.classList.add('show');
+      setTimeout(() => { toast.classList.remove('show'); }, 2500);
+    }
+
+    function changeMonth(step) {
+      displayMonth += step;
+      if (displayMonth > 12) { displayMonth = 1; displayYear++; }
+      if (displayMonth < 1) { displayMonth = 12; displayYear--; }
+      
+      document.getElementById('current-month-display').innerText = `${displayYear}年 ${displayMonth}月`;
+      updateHeaderSummary();
+      render();
+      if(document.getElementById('tab-budget').classList.contains('active')) {
+        renderBudgetBreakdown();
+      }
+    }
+
+    function calculateCarryover() {
+      let pastSpent = 0;
+      posts.forEach(p => {
+        if (!p.datetime) return;
+        const d = new Date(p.datetime);
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+
+        if (y < displayYear || (y === displayYear && m < displayMonth)) {
+          pastSpent += (Number(p.amount) || 0);
+        }
+      });
+
+      
+let startYear = now.getFullYear();
+let startMonth = now.getMonth() + 1;
+
+      posts.forEach(p => {
+        if (!p.datetime) return;
+        const d = new Date(p.datetime);
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        if (y < startYear || (y === startYear && m < startMonth)) {
+          startYear = y;
+          startMonth = m;
+        }
+      });
+
+      const totalPastMonths = (displayYear - startYear) * 12 + (displayMonth - startMonth);
+      const totalPastBudget = Math.max(0, totalPastMonths) * baseBudget;
+
+      return totalPastBudget - pastSpent;
+    }
+
+    function updateHeaderSummary() {
+      const monthPosts = posts.filter(p => {
+        if (!p.datetime) return false;
+        const d = new Date(p.datetime);
+        return d.getFullYear() === displayYear && (d.getMonth() + 1) === displayMonth;
+      });
+
+      const totalSpent = monthPosts.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+      const carryover = calculateCarryover();
+      const remaining = baseBudget + carryover - totalSpent;
+
+      document.getElementById('base-budget').textContent = `¥${baseBudget.toLocaleString()}`;
+      document.getElementById('total-spent').textContent = `¥${totalSpent.toLocaleString()}`;
+      
+      const carryEl = document.getElementById('carryover-amount');
+      carryEl.textContent = (carryover >= 0 ? '+' : '') + `¥${carryover.toLocaleString()}`;
+      carryEl.style.color = carryover >= 0 ? '#2c4a5e' : '#d9534f';
+
+      const remEl = document.getElementById('remaining-budget');
+      remEl.textContent = `¥${remaining.toLocaleString()}`;
+      remEl.style.color = remaining < 0 ? '#d9534f' : '#2c4a5e';
+    }
+
+    function switchTab(tabName, el) {
+      document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(ni => ni.classList.remove('active'));
+      document.getElementById(`tab-${tabName}`).classList.add('active');
+      el.classList.add('active');
+
+      updateHeaderSummary();
+      if(tabName === 'summary') { initCalendarMonthSelect(); renderCalendar(); }
+      if(tabName === 'budget') { renderBudgetBreakdown(); }
+    }
+
+    function handlePhotoSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        const img = new Image();
+        img.onload = function() {
+          let width = img.width;
+          let height = img.height;
+          const maxSide = 400;
+
+          if (width > maxSide || height > maxSide) {
+            if (width > height) {
+              height = Math.round((height * maxSide) / width);
+              width = maxSide;
+            } else {
+              width = Math.round((width * maxSide) / height);
+              height = maxSide;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.8);
+          document.getElementById('img-preview').src = currentPhotoBase64;
+          document.getElementById('img-preview-container').style.display = 'block';
+        };
+        img.src = evt.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearImage() {
+      currentPhotoBase64 = '';
+      const imgPreview = document.getElementById('img-preview');
+      const container = document.getElementById('img-preview-container');
+      const photoInput = document.getElementById('photo-input');
+      if(imgPreview) imgPreview.src = '';
+      if(container) container.style.display = 'none';
+      if(photoInput) photoInput.value = '';
+    }
+
+    function renderCategoryOptions() {
+      const select = document.getElementById('category-select');
+      select.innerHTML = '<option value="">未分類</option>' + categories.map(c => `<option value="${c}">${c}</option>`).join('');
+    }
+
+    function postCardHtml(post, isReply) {
+      const displayDt = post.datetime ? post.datetime.replace('T', ' ') : '';
+      return `
+        <div class="post-card ${isReply ? 'reply-card' : ''}">
+          <div class="post-header">
+            <span>${displayDt}</span>
+            <div class="post-actions">
+              <button class="btn-light" style="font-size:10px; padding:2px 6px;" onclick="startReply(${post.id})">返信</button>
+              <button class="btn-light" style="font-size:10px; padding:2px 6px;" onclick="startEdit(${post.id})">編集</button>
+              <button class="btn-danger" style="font-size:10px; padding:2px 6px;" onclick="deletePost(${post.id})">削除</button>
+            </div>
+          </div>
+          ${post.location ? `<div class="post-location">📍 ${escapeHtml(post.location)}</div>` : ''}
+          ${post.photo ? `<img src="${post.photo}" class="post-img">` : ''}
+          <div class="post-text">${escapeHtml(post.text)}</div>
+          <div class="post-footer">
+            <span class="post-tag">${post.category ? escapeHtml(post.category) : '未分類'}</span>
+            <span class="post-amount">${post.amount ? '¥' + Number(post.amount).toLocaleString() : ''}</span>
+          </div>
+        </div>`;
+    }
+
+    function startReply(postId) {
+      const target = posts.find(p => p.id === postId);
+      if (!target) return;
+      const parent = (target.replyTo != null && posts.some(p => p.id === target.replyTo))
+        ? posts.find(p => p.id === target.replyTo) : target;
+      if (editingPostId !== null) cancelEdit();
+      replyingToId = parent.id;
+      document.getElementById('date-input').value = toDatetimeLocal(new Date());
+      const snippet = (parent.text || parent.location || '（本文なし）').slice(0, 20);
+      document.getElementById('edit-banner-text').textContent = `↩ 「${snippet}」への返信`;
+      document.getElementById('edit-banner').style.display = 'flex';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      document.getElementById('post-input').focus();
+    }
+
+    function render() {
+      renderCategoryOptions();
+      updateHeaderSummary();
+      const container = document.getElementById('posts-container');
+      
+      const monthPosts = posts.filter(p => {
+        if (!p.datetime) return false;
+        const d = new Date(p.datetime);
+        return d.getFullYear() === displayYear && (d.getMonth() + 1) === displayMonth;
+      }).sort((a, b) => new Date(b.datetime) - new Date(a.datetime));
+
+      if (monthPosts.length === 0) {
+        container.innerHTML = `<div style="text-align:center; color:#4a6375; margin-top:30px; font-size:13px;">${displayYear}年${displayMonth}月の記録はまだありません。</div>`;
+        return;
+      }
+
+      const monthIds = new Set(monthPosts.map(p => p.id));
+      const isReplyHere = p => p.replyTo != null && monthIds.has(p.replyTo);
+      const repliesOf = {};
+      monthPosts.filter(isReplyHere).forEach(p => { (repliesOf[p.replyTo] = repliesOf[p.replyTo] || []).push(p); });
+
+      container.innerHTML = monthPosts.filter(p => !isReplyHere(p)).map(post => {
+        const replies = (repliesOf[post.id] || []).sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+        return `<div class="thread">${postCardHtml(post, false)}${replies.map(r => postCardHtml(r, true)).join('')}</div>`;
+      }).join('');
+    }
+
+    document.getElementById('submit-btn').addEventListener('click', async () => {
+      const textInput = document.getElementById('post-input');
+      const locationInput = document.getElementById('expense-location');
+      const amountInput = document.getElementById('amount-input');
+      const catSelect = document.getElementById('category-select');
+      const dateInput = document.getElementById('date-input');
+
+      if (!textInput.value.trim() && !amountInput.value && !currentPhotoBase64 && !locationInput.value.trim()) {
+        alert('内容を入力してください。'); return;
+      }
+
+      if (editingPostId !== null) {
+        const post = posts.find(p => p.id === editingPostId);
+        if (post) {
+          post.text = textInput.value;
+          post.location = locationInput.value;
+          post.amount = amountInput.value;
+          post.category = catSelect.value;
+          post.datetime = dateInput.value;
+          if (currentPhotoBase64) post.photo = currentPhotoBase64;
+          await saveToDB(post);
+        }
+        editingPostId = null;
+        document.getElementById('edit-banner').style.display = 'none';
+        document.getElementById('submit-btn').textContent = '投稿する';
+        showToast('更新しました！');
+      } else {
+        const newPost = {
+          text: textInput.value, location: locationInput.value,
+          amount: amountInput.value, category: catSelect.value,
+          photo: currentPhotoBase64, datetime: dateInput.value,
+          replyTo: replyingToId
+        };
+        await saveToDB(newPost);
+        replyingToId = null;
+        document.getElementById('edit-banner').style.display = 'none';
+        showToast('投稿しました！');
+      }
+
+      posts = await getAllFromDB();
+      
+      textInput.value = ''; 
+      autoGrow();
+      locationInput.value = ''; 
+      amountInput.value = '';
+      catSelect.value = '';
+      clearImage(); 
+      dateInput.value = toDatetimeLocal(new Date());
+
+      render();
+    });
+
+    function startEdit(postId) {
+      replyingToId = null;
+      const post = posts.find(p => p.id === postId);
+      if (!post) return;
+      editingPostId = postId;
+      document.getElementById('post-input').value = post.text || '';
+      autoGrow();
+      document.getElementById('expense-location').value = post.location || '';
+      document.getElementById('amount-input').value = post.amount || '';
+      document.getElementById('category-select').value = post.category || '';
+      document.getElementById('date-input').value = post.datetime || toDatetimeLocal(new Date());
+      clearImage();
+      if (post.photo) {
+        currentPhotoBase64 = post.photo;
+        document.getElementById('img-preview').src = currentPhotoBase64;
+        document.getElementById('img-preview-container').style.display = 'block';
+      }
+      document.getElementById('edit-banner-text').textContent = `投稿を編集中`;
+      document.getElementById('edit-banner').style.display = 'flex';
+      document.getElementById('submit-btn').textContent = '更新する';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function cancelEdit() {
+      replyingToId = null;
+      editingPostId = null;
+      document.getElementById('edit-banner').style.display = 'none';
+      document.getElementById('submit-btn').textContent = '投稿する';
+      document.getElementById('post-input').value = '';
+      autoGrow();
+      document.getElementById('expense-location').value = '';
+      document.getElementById('amount-input').value = '';
+      clearImage();
+      document.getElementById('date-input').value = toDatetimeLocal(new Date());
+    }
+
+    async function deletePost(postId) {
+      if (confirm('この投稿を削除しますか？')) {
+        await deleteFromDB(postId);
+        posts = await getAllFromDB();
+        if (editingPostId === postId) cancelEdit();
+        if (replyingToId === postId) replyingToId = null;
+        render();
+      }
+    }
+
+    function initCalendarMonthSelect() {
+      const select = document.getElementById('calendar-month-select');
+      if (!select) return;
+      let optionsHtml = '';
+      for (let i = -12; i <= 12; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() + i, 1);
+        const y = d.getFullYear(); const m = d.getMonth();
+        const selected = (y === currentCalendarYear && m === currentCalendarMonth) ? 'selected' : '';
+        optionsHtml += `<option value="${y}-${m}" ${selected}>${y}年 ${m + 1}月</option>`;
+      }
+      select.innerHTML = optionsHtml;
+    }
+
+    function changeCalendarMonth(val) {
+      const parts = val.split('-');
+      currentCalendarYear = Number(parts[0]);
+      currentCalendarMonth = Number(parts[1]);
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const cellsContainer = document.getElementById('calendar-cells');
+      if(!cellsContainer) return;
+      cellsContainer.innerHTML = '';
+      const firstDay = new Date(currentCalendarYear, currentCalendarMonth, 1).getDay();
+      const lastDate = new Date(currentCalendarYear, currentCalendarMonth + 1, 0).getDate();
+
+      for(let i = 0; i < firstDay; i++) cellsContainer.appendChild(document.createElement('div'));
+
+      for(let date = 1; date <= lastDate; date++) {
+        const cell = document.createElement('div');
+        cell.className = 'calendar-cell';
+        
+        const mStr = String(currentCalendarMonth + 1).padStart(2, '0');
+        const dStr = String(date).padStart(2, '0');
+        const targetDatePrefix = `${currentCalendarYear}-${mStr}-${dStr}`;
+
+        if (currentCalendarYear === now.getFullYear() && currentCalendarMonth === now.getMonth() && date === now.getDate()) {
+          cell.classList.add('today');
+        }
+
+        const dayPosts = posts.filter(p => {
+          if (!p.datetime) return false;
+          const pDateStr = p.datetime.substring(0, 10);
+          return pDateStr === targetDatePrefix;
+        });
+
+        const photoPost = dayPosts.find(p => p.photo);
+        let inner = `<div class="calendar-num">${date}</div>`;
+        if (photoPost) inner += `<img src="${photoPost.photo}" class="calendar-thumb">`;
+        else if (dayPosts.length > 0) inner += `<div class="calendar-dot"></div>`;
+        
+        cell.innerHTML = inner;
+        const displayDateStr = `${currentCalendarYear}/${mStr}/${dStr}`;
+        cell.onclick = () => showDaySummary(displayDateStr, dayPosts);
+        cellsContainer.appendChild(cell);
+      }
+    }
+
+    function showDaySummary(dateStr, dayPosts) {
+      document.getElementById('selected-day-title').textContent = `${dateStr} の記録`;
+      const container = document.getElementById('day-summary-list');
+      if(dayPosts.length === 0) {
+        container.innerHTML = '<div style="color:#4a6375; font-size:13px;">この日の記録はありません。</div>'; return;
+      }
+      const dayTotal = dayPosts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      let html = `<div style="font-weight:bold; color:#2c4a5e; margin-bottom:10px; font-size:14px;">合計支出: ¥${dayTotal.toLocaleString()}</div>`;
+      html += dayPosts.sort((a, b) => new Date(b.datetime) - new Date(a.datetime)).map(post => `
+        <div class="post-card">
+          <div class="post-header"><span>${post.datetime ? post.datetime.replace('T', ' ') : ''}</span></div>
+          ${post.location ? `<div class="post-location">📍 ${escapeHtml(post.location)}</div>` : ''}
+          ${post.photo ? `<img src="${post.photo}" class="post-img">` : ''}
+          <div class="post-text">${escapeHtml(post.text)}</div>
+          <div class="post-footer">
+            <span class="post-tag">${post.category ? escapeHtml(post.category) : '未分類'}</span>
+            <span class="post-amount">${post.amount ? '¥' + Number(post.amount).toLocaleString() : ''}</span>
+          </div>
+        </div>
+      `).join('');
+      container.innerHTML = html;
+    }
+
+    function renderBudgetBreakdown() {
+      const annualPosts = posts.filter(p => {
+        if (!p.datetime) return false;
+        return new Date(p.datetime).getFullYear() === displayYear;
+      });
+      const annualSpent = annualPosts.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+      const annualBudget = baseBudget * 12;
+      const percent = annualBudget > 0 ? (annualSpent / annualBudget) * 100 : 0;
+      
+      document.getElementById('annual-title').textContent = `${displayYear}年の年間予算と支出`;
+      document.getElementById('annual-spent-text').textContent = `支出: ¥${annualSpent.toLocaleString()}`;
+      document.getElementById('annual-budget-text').textContent = `年間予算: ¥${annualBudget.toLocaleString()}`;
+      document.getElementById('annual-percent-text').textContent = `${percent.toFixed(1)}%`;
+      
+      const bar = document.getElementById('annual-progress-bar');
+      bar.style.width = `${Math.min(percent, 100)}%`;
+      if (annualSpent > annualBudget) {
+        bar.classList.add('over');
+      } else {
+        bar.classList.remove('over');
+      }
+
+      const container = document.getElementById('category-breakdown');
+      if(!container) return;
+      const monthPosts = posts.filter(p => {
+        if (!p.datetime) return false;
+        const d = new Date(p.datetime);
+        return d.getFullYear() === displayYear && (d.getMonth() + 1) === displayMonth;
+      });
+      const totals = {};
+      monthPosts.forEach(p => {
+        const cat = p.category || '未分類';
+        totals[cat] = (totals[cat] || 0) + (Number(p.amount) || 0);
+      });
+      if (Object.keys(totals).length === 0) {
+        container.innerHTML = '<div style="color:#4a6375; font-size:13px;">支出データがありません。</div>'; return;
+      }
+      container.innerHTML = Object.keys(totals).map(cat => `
+        <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #e2ebf1;">
+          <span style="font-size:13px;">${escapeHtml(cat)}</span>
+          <span style="font-weight:bold; color:#2c4a5e; font-size:14px;">¥${totals[cat].toLocaleString()}</span>
+        </div>
+      `).join('');
+    }
+
+    function saveBaseBudget() {
+      const val = Number(document.getElementById('setting-base-budget').value);
+      if(!val) return;
+      baseBudget = val;
+      localStorage.setItem('tabi_base_budget', baseBudget);
+      alert('基本予算を保存しました。年間予算（12ヶ月分）も自動計算されます。');
+      updateHeaderSummary();
+      if(document.getElementById('tab-budget').classList.contains('active')) {
+        renderBudgetBreakdown();
+      }
+    }
+
+    function renderCategorySettings() {
+      const list = document.getElementById('category-list');
+      if(!list) return;
+      list.innerHTML = categories.map((cat, idx) => `
+        <div class="cat-item">
+          <span style="font-size:13px;">${escapeHtml(cat)}</span>
+          <button class="btn-danger" onclick="removeCategory(${idx})">削除</button>
+        </div>
+      `).join('');
+    }
+
+    function addCategory() {
+      const input = document.getElementById('new-cat-input');
+      const val = input.value.trim();
+      if(val && !categories.includes(val)) {
+        categories.push(val);
+        localStorage.setItem('tabi_categories', JSON.stringify(categories));
+        input.value = '';
+        renderCategorySettings(); renderCategoryOptions();
+      }
+    }
+
+    function removeCategory(idx) {
+      if(confirm(`“${categories[idx]}”を削除しますか？`)) {
+        categories.splice(idx, 1);
+        localStorage.setItem('tabi_categories', JSON.stringify(categories));
+        renderCategorySettings(); renderCategoryOptions();
+      }
+    }
+
+    async function exportData() {
+      const allPosts = await getAllFromDB();
+      const data = { baseBudget, categories, posts: allPosts };
+      
+      const exportNow = new Date();
+      const yyyy = exportNow.getFullYear();
+      const mm = String(exportNow.getMonth() + 1).padStart(2, '0');
+      const dd = String(exportNow.getDate()).padStart(2, '0');
+      const hh = String(exportNow.getHours()).padStart(2, '0');
+      const min = String(exportNow.getMinutes()).padStart(2, '0');
+      const timeStamp = `${yyyy}${mm}${dd}_${hh}${min}`;
+
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `tabi_journal_backup_${timeStamp}.json`;
+      a.click();
+    }
+
+    async function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async function(evt) {
+        try {
+          const data = JSON.parse(evt.target.result);
+          if (!data || !Array.isArray(data.posts)) {
+            alert('バックアップファイルの形式が正しくありません。');
+            return;
+          }
+
+          const isOverwrite = confirm('現在のデータを上書きして復元しますか？\n「OK」で上書き、「キャンセル」で追加読み込みします。');
+
+          if (isOverwrite) {
+            await clearDB();
+          }
+
+          if (data.baseBudget) {
+            baseBudget = Number(data.baseBudget);
+            localStorage.setItem('tabi_base_budget', baseBudget);
+            document.getElementById('setting-base-budget').value = baseBudget;
+          }
+
+          if (Array.isArray(data.categories)) {
+            if (isOverwrite) {
+              categories = data.categories;
+            } else {
+              data.categories.forEach(c => {
+                if (!categories.includes(c)) categories.push(c);
+              });
+            }
+            localStorage.setItem('tabi_categories', JSON.stringify(categories));
+          }
+
+          const idMap = {};
+          const saved = [];
+          for (const item of data.posts) {
+            const newItem = { ...item };
+            if (!isOverwrite) delete newItem.id;
+            const newId = await saveToDB(newItem);
+            idMap[item.id] = newId;
+            newItem.id = newId;
+            saved.push(newItem);
+          }
+          if (!isOverwrite) {
+            for (const p of saved) {
+              if (p.replyTo != null) {
+                p.replyTo = idMap[p.replyTo] ?? null;
+                await saveToDB(p);
+              }
+            }
+          }
+
+          posts = await getAllFromDB();
+          renderCategorySettings();
+          renderCategoryOptions();
+          render();
+          showToast('復元が完了しました！');
+        } catch (err) {
+          console.error('インポートエラー:', err);
+          alert('ファイルの読み込みに失敗しました。');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+    }
+
+    window.addEventListener('load', async () => {
+      renderCategorySettings();
+      try {
+        posts = await getAllFromDB();
+      } catch (e) {
+        console.error('データ読み込みエラー:', e);
+        posts = [];
+      }
+      render();
+    });
+  </script>
+</body>
+</html>
